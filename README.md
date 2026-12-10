@@ -109,7 +109,7 @@ flowchart TD
 ```
 
 - **4 Model AI:** **LSTM/GRU** (prediksi EBT & rob 24 jam, metrik RMSE + MAPE), **XGBoost/RF** (antrean kapal & truk, MAE & RMSE), **CNN/YOLO Edge** (keselamatan zona robot dermaga, Recall setinggi mungkin), dan **Anomaly Detection** (deteksi mark-up & pinjam bendera, Precision & F1).
-- **Teknologi Rujukan Dunia Nyata:** Tianjin Port Zero-Carbon & Shanghai Yangshan IV, Stasiun Tukar Baterai Truk CATL QIJI & SPIC Qiyuan (5-7 menit), BYD SkyShuttle GoA4, WeRide Robobus (izin tanpa sopir LTA Singapura 2025), QRIS Tap NFC + QRIS Soundbox + Asisten Suara AI (inspirasi Hackathon BI 2024), Tuas Nexus & NEWater Singapura, Surya Apung Tengeh, Kapal Robot ORCA-Tech USV, WeRide Robosweeper, Databeyond AI Sorting, serta Konstruksi Modular PPVC.
+- **Teknologi Rujukan Dunia Nyata:** Tianjin Port Zero-Carbon & Shanghai Yangshan IV, Stasiun Tukar Baterai Truk CATL QIJI & SPIC Qiyuan (5-7 menit), BYD SkyShuttle GoA4, WeRide Robobus (izin tanpa sopir LTA Singapura 2025), QRIS Tap NFC + QRIS Soundbox + Asisten Suara AI (inspirasi Project BI 2024), Tuas Nexus & NEWater Singapura, Surya Apung Tengeh, Kapal Robot ORCA-Tech USV, WeRide Robosweeper, Databeyond AI Sorting, serta Konstruksi Modular PPVC.
 
 ### 5. Keuangan Rp 500 Triliun, Pelunasan SBN & Jadwal 15 Tahun
 

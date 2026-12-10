@@ -94,7 +94,7 @@ Teknologi hanyalah **satu mata rantai** di antara proses kelembagaan, keputusan 
 
 ## 5. Studi Kasus Proyek Smart City Indonesia
 
-### A. Juara Gemastik Smart City 2025: Tangki Air Hujan Cerdas untuk Ketahanan Air Jakarta
+### A. Juara MLAKU Smart City 2025: Tangki Air Hujan Cerdas untuk Ketahanan Air Jakarta
 - **Masalah Kota:** Ketergantungan air tanah memicu risiko penurunan muka tanah Jakarta; air hujan belum dimanfaatkan optimal sebagai alternatif rumah tangga.
 - **Warga:** Memanen dan memantau air hujan.
 - **Teknologi:** IoT, cloud, basis data, API cuaca, dan fungsi prediksi.
