@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saranjana</title>
+<meta name="claude:search" content="Saranjana adalah gim simulasi kota pesisir isometrik di browser. Kota tumbuh otomatis tahun demi tahun: pelabuhan hijau, sabuk mangrove, pembangkit surya-angin-biomassa, kereta layang SkyShuttle, dan hunian di empat zona pesisir, lalu menyeimbangkan listrik, air, sampah, dan utang obligasi tahun demi tahun. Bergenre city builder seperti SimCity.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a planning game, cheerful but exact — every number from KONSEP-KOTA-SARANJANA
+   IDEA: a harbour master's planning table: sea chart under a living city model
+   PICTURE: the isometric coast itself, full-bleed, turbines turning
+   COLOUR and TYPE: deep sea teal housing, sand panels, crane-orange accent; Rubik
+   LAYOUT: map fills the screen; year bar on top, build palette left, KONSEP targets right */
+:root{--sea:#0b3442;--panel:rgba(9,44,57,.94);--line:rgba(243,230,204,.16);--sand:#f3e6cc;--mut:#b9c7c4;--acc:#ff8a3d;--ok:#46c483;--bad:#ff6257;--warn:#f2c14e;color-scheme:dark}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--sea);color:var(--sand);font:14px/1.4 Rubik,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:rgba(243,230,204,.08);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:6px 12px;cursor:pointer}
+button:hover{background:rgba(243,230,204,.16)}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:700}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#jad .row span:first-child{flex:1;min-width:0}#jad .row span:last-child{flex:none}
+.hint{margin:0 4px 6px;color:var(--mut);font-size:13px}
+#top{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:3}
+#top h1{font-size:20px;margin:0 8px 0 0;letter-spacing:.5px}
+.chip{padding:4px 10px;border-radius:999px;background:rgba(243,230,204,.08);white-space:nowrap}
+.chip b{font-weight:700}.sp{flex:1}
+#pal{position:fixed;top:64px;left:10px;bottom:44px;width:228px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;z-index:2}
+#pal h3{font-size:13px;color:var(--mut);margin:10px 4px 4px;font-weight:500}
+.tl{display:flex;width:100%;justify-content:space-between;gap:6px;text-align:left;margin:3px 0;min-height:38px;align-items:center}
+.tl small{color:var(--mut);white-space:nowrap;font-size:13px}.tl.sel{border-color:var(--acc);background:rgba(255,138,61,.18)}
+.tl.lock{opacity:.45}
+#desc{margin-top:10px;padding:8px;border-radius:10px;background:rgba(0,0,0,.2);color:var(--mut);font-size:13px}
+#side{position:fixed;top:64px;right:10px;bottom:44px;width:312px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;z-index:2}
+#side h2{font-size:15px;margin:4px 0 8px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.row span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--bad)}.dot.ok{background:var(--ok)}.dot.w{background:var(--warn)}
+.mis{padding:4px 0;color:var(--mut)}.mis.ok{color:var(--sand)}.mis.ok::before{content:"✔ ";color:var(--ok)}.mis:not(.ok)::before{content:"○ "}
+#chart{width:100%;height:180px;display:block;margin:6px 0}
+#zm{position:fixed;right:334px;bottom:52px;display:flex;flex-direction:column;gap:6px;z-index:2}#zm button{width:46px;height:46px;font-size:22px;padding:0;background:var(--panel)}
+#status{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;z-index:2;max-width:calc(100vw - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#1b1206;color:var(--sand);border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:5;opacity:0;transition:opacity .25s;pointer-events:none;max-width:min(560px,92vw);text-align:center}
+#toast.on{opacity:1}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+.dlg.on{display:flex}.dlg>div{background:#0d3a49;border:1px solid var(--line);border-radius:16px;padding:20px 22px;max-width:560px;max-height:88vh;overflow:auto}
+.dlg h2{margin:0 0 10px;font-size:24px}.dlg p,.dlg li{color:var(--mut);font-size:15px}.dlg .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+#cap{display:none;position:fixed;left:16px;bottom:16px;background:var(--panel);padding:10px 16px;border-radius:12px;z-index:4;cursor:pointer;font-size:18px}
+body.shot #top,body.shot #pal,body.shot #side,body.shot #status,body.shot #zm,body.shot #mob{display:none}body.shot #cap{display:block}
+#mob{display:none}
+@media(max-width:820px){
+ #pal{top:auto;left:0;right:0;bottom:0;width:auto;height:132px;border-radius:14px 14px 0 0;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:8px}
+ #pal .grp{flex:none;width:190px;overflow-y:auto}#pal h3{margin-top:2px}#desc{flex:none;width:200px;margin:0}
+ #side{display:none;top:auto;bottom:132px;left:0;right:0;width:auto;height:58vh;border-radius:14px 14px 0 0}#side.open{display:block}
+ #status{bottom:140px}#zm{right:10px;bottom:184px}#mob{display:inline-flex}#top h1{font-size:17px}.hide-s,.lb{display:none}#top{gap:6px;padding:6px 8px}#top button{padding:6px 10px}
+}
+#side.open~#status{display:none}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style></head><body>
+<canvas id="cv" aria-label="Peta isometrik kota Saranjana"></canvas>
+<div id="top">
+ <h1>Saranjana</h1>
+ <span class="chip"><span id="yrl">Akhir tahun</span> <b id="yr">0</b> · Tahap <b id="th">1</b></span>
+ <span class="chip" title="Saldo kumulatif = kas − utang SBN (seperti grafik PPT)">Saldo <b id="kas">–</b></span>
+ <span class="chip hide-s">Sisa utang SBN <b id="debt">–</b></span>
+ <button id="bRate" class="hide-s" title="Ganti kupon SBN">Kupon 7,85%</button>
+ <span class="sp"></span>
+ <button id="bShot" class="hide-s" title="Mode screenshot (H)">📷</button>
+ <button id="mob">Indikator</button>
+ <button id="bAuto" title="Jalankan otomatis">⏩<span class="lb"> Otomatis</span></button>
+ <button id="bYear" class="pri">Tahun berikutnya ▶</button>
+ <button id="bMenu" title="Bantuan & reset">☰</button>
+</div>
+<nav id="pal" aria-label="Palet bangunan"></nav>
+<aside id="side">
+ <h2>Jadwal pembangunan (PPT)</h2><div id="jad" style="font-size:13px"></div>
+ <h2 style="margin-top:16px">Target KONSEP</h2><div id="tgt"></div>
+ <h2 style="margin-top:16px">Keuangan tahun ini</h2><div id="fin"></div>
+ <svg id="chart" aria-label="Grafik kas dan posisi bersih"></svg>
+ <div style="color:var(--mut);font-size:12px;line-height:1.6"><span style="color:#46c483">■</span> Pemasukan · <span style="color:#d0486e">■</span> Pengeluaran (pembangunan SBN + opex + bunga)<br><span style="color:#f3e6cc">—</span> Arus kas bersih · <span style="color:#9fb3c8">- -</span> Saldo kumulatif (kas − utang)</div>
+ <h2 style="margin-top:16px" id="mt">Misi Tahap 1</h2><div id="mis"></div>
+</aside>
+<div id="zm"><button id="zIn" aria-label="Perbesar">＋</button><button id="zOut" aria-label="Perkecil">−</button><button id="zFit" aria-label="Lihat seluruh peta" title="Lihat seluruh peta">⤢</button></div>
+<div id="status">Tekan “Tahun berikutnya” atau ⏩ Otomatis. Seret peta untuk menggeser, klik nama bangunan di kiri untuk melihat letaknya.</div>
+<div id="toast" role="status"></div>
+<div id="cap" title="Klik untuk keluar mode screenshot"></div>
+<div class="dlg" id="help"><div>
+ <h2>Bangun Saranjana</h2>
+ <p>Kota pelabuhan hijau di Pulau Laut Selatan–Mekar Putih. Modal awal <b>SBN Rp200 T</b> cair bertahap (Rp25-35-40-40-35-25 T di tahun 1–6) dan berbunga tiap tahun. Tugasmu: bangun mesin ekonomi dulu, jaga 100% energi terbarukan, lalu buktikan kota ini bisa melunasi utangnya.</p>
+ <ul>
+  <li><b>Kota dibangun otomatis</b> tiap tahun mengikuti rencana induk Saranjana. Kamu cukup menekan <b>Tahun berikutnya</b> atau <b>⏩ Otomatis</b> dan menonton kotanya tumbuh.</li>
+  <li><b>Empat zona</b>: Zona 1 Konservasi (mangrove & angin), Zona 2 Pelabuhan & industri, Zona 3 Kota & hunian, Zona 4 Utilitas. Zona 2–4 masing-masing ±5.000 ha.</li>
+  <li><b>Jadwal mengikuti PPT</b>: thn 1–2 survei & AMDAL (belum ada bangunan) · thn 2–4 mangrove · thn 2–5 konstruksi inti (arteri, energi, air, rel, TI) · thn 4–5 uji coba · <b>thn 5 pelabuhan buka</b> & warga pertama masuk · <b>thn 7–12 ekspansi swasta</b>, hanya jalan bila hunian/industri fase 1 sudah terisi ≥75% · thn 6–25+ operasi matang.</li>
+  <li><b>Kas</b>: SBN Rp200 T cair di thn 1–6 dan langsung dipakai membangun, jadi kas tipis di awal. Setelah pelabuhan & industri jalan, kas naik dan SBN lunas sekitar <b>tahun 25</b> (sukuk 6,50%).</li>
+  <li><b>Panel kiri</b>: daftar bangunan. Klik satu nama untuk menandai letaknya di peta (klik lagi atau Esc untuk menghapus tanda).</li>
+  <li>Kontrol: seret peta untuk menggeser · tombol ＋ − ⤢, pinch, atau tombol + / − / 0 untuk zoom · H mode screenshot.</li>
+ </ul>
+ <div class="bt"><button id="bReset">Mulai ulang kota</button><button class="pri" id="bHelpOk">Mulai membangun</button></div>
+</div></div>
+<div class="dlg" id="conf"><div><h2>Mulai ulang?</h2><p>Seluruh kota dan keuangan akan dihapus dan kembali ke Tahun 1.</p><div class="bt"><button id="cNo">Batal</button><button class="pri" id="cYes">Ya, mulai ulang</button></div></div></div>
+<div class="dlg" id="rep"><div><h2>Laporan 30 tahun</h2><div id="repBody"></div><div class="bt"><button class="pri" id="repOk">Lanjut bermain</button></div></div></div>
+<script>
+{
+const N=128,SBN=[25,35,40,40,35,25],SAVE='saranjana-v5';
+const zoneOf=r=>r<18?'laut':r<20?'bakau':r<56?'bandar':r===56?'arteri':r<93?'banua':'hulu';
+const ZN={laut:'Laut & alur kapal',bakau:'Zona 1 · Konservasi & angin',bandar:'Zona 2 · Pelabuhan & industri',arteri:'Arteri Saranjana',banua:'Zona 3 · Kota & hunian',hulu:'Zona 4 · Utilitas'};
+const T=[null,
+ {k:'jalan',n:'Jalan kolektor',c:.003,z:['bakau','bandar','banua','hulu'],p:1,t:1,g:'Jaringan',net:'road',d:'Akses kendaraan. Jalan yang menyentuh tepi peta tersambung ke daratan.'},
+ {k:'arteri',n:'Arteri + tanggul + MUT',c:.035,kp:.026,z:['arteri'],p:1,t:1,g:'Jaringan',net:'road',d:'4 lajur ditinggikan sebagai tanggul rob, jalur layang SkyShuttle Koridor A di atas median, Multi-Utility Tunnel di bawahnya. Isi seluruh baris arteri.'},
+ {k:'brt',n:'Koridor B SkyShuttle',c:.008,kp:.026,z:['banua','hulu'],p:1,t:2,g:'Jaringan',net:'road',d:'Jalan + jalur layang BYD SkyShuttle (kereta otonom GoA4) dari pusat kota ke daratan. Jalur layang & kereta dibiayai KPBU.'},
+ {k:'rel',n:'Rel barang',c:.06,z:['bandar'],p:1,t:1,g:'Jaringan',net:'rail',d:'Kargo lewat rel, bukan truk. Sambungkan ke tepi kiri atau kanan peta.'},
+ {k:'halte',n:'Stasiun SkyShuttle',c:.05,kp:.1,z:['banua','hulu'],t:2,g:'Jaringan',d:'Menempel arteri atau Koridor B. Melayani warga radius 4 tile (±400 m, diperluas Robobus pengumpan). Butuh depo.'},
+ {k:'dermaga',n:'Dermaga otomatis + OPS',c:5,z:['laut'],t:2,g:'Pelabuhan & industri',d:'Dibangun setelah ekologi tuntas (tahun 4), beroperasi mulai tahun 5. Di 4 baris laut terdekat; STS listrik + shore power IEC 80005-1. Butuh jalan/rel dalam 4 tile.'},
+ {k:'industri',n:'Kawasan eco-industri',c:.005,z:['bandar'],p:1,t:1,g:'Pelabuhan & industri',d:'Lahan siap bangun (SBN); pabrik dibangun swasta bertahap. Sewa lahan + pajak ekspor masuk kas negara.'},
+ {k:'gudang',n:'Gudang cold-chain',c:.5,z:['bandar'],t:2,g:'Pelabuhan & industri',d:'Ekspor perikanan & pertanian. Menambah muatan dermaga.'},
+ {k:'stasiun',n:'Stasiun barang',c:1.5,z:['bandar'],t:1,g:'Pelabuhan & industri',d:'Harus menempel rel yang tersambung ke tepi peta. Tanpa ini, truk kontainer lewat jalan kota.'},
+ {k:'turbin',n:'Turbin angin pesisir',c:.8,z:['laut','bakau'],t:1,g:'Energi',d:'30 MW (target kota 300 MW = 10 turbin). Anti-korosi ISO 12944 C5-M + radar burung. Intermiten.'},
+ {k:'plts',n:'PLTS atap gudang',c:.4,z:['bandar'],t:1,g:'Energi',d:'Gudang logistik beratap panel surya 15 MWp (target kota 1.000 MWp termasuk surya apung polder). Intermiten: hanya 60% andal tanpa BESS.'},
+ {k:'bess',n:'Baterai BESS',c:1.5,z:['bandar','hulu'],t:2,g:'Energi',d:'200 MWh, menstabilkan 80 MW surya-angin (target 1.200 MWh = 6 unit). Limbah B3 A102d ditarik vendor (EPR).'},
+ {k:'pltsa',n:'PLTSa / biomassa',c:3,z:['hulu'],t:1,g:'Energi',d:'Baseload 50 MW dari sampah kota & limbah organik (target 150 MW = 3 unit). Mengolah 150 unit sampah.'},
+ {k:'mangrove',n:'Mangrove',c:.02,z:['bakau'],p:1,t:1,g:'Lingkungan',d:'Sabuk ≥100 m = isi kedua baris Zona 1. Pelindung abrasi & blue carbon. Dibangun duluan (tahun 1–4).'},
+ {k:'desal',n:'Desalinasi EBT',c:2,z:['bandar','hulu'],t:1,g:'Lingkungan',d:'100 unit air bersih (±17.000 m³/hari; target kota 100.000 m³/hari). Air tanah dilarang.'},
+ {k:'polder',n:'Polder + surya apung',c:.5,z:['banua','hulu'],t:2,g:'Lingkungan',d:'Kolam tampung banjir rob dengan panel surya apung 5 MW.'},
+ {k:'taman',n:'Taman / RTH',c:.01,z:['banua','hulu'],p:1,t:2,g:'Lingkungan',d:'Hunian dalam radius 5 tile tumbuh lebih cepat.'},
+ {k:'hunian',n:'Hunian vertikal TOD',c:.025,z:['banua'],p:1,t:2,g:'Kota & hunian',d:'Zona; hingga ±900 jiwa per tile (gedung modular PPVC). Tumbuh bila ada lapangan kerja, listrik, air, sekolah & RS.'},
+ {k:'komersial',n:'Komersial TOD',c:.02,z:['banua'],p:1,t:3,g:'Kota & hunian',d:'Zona; tumbuh mengikuti populasi. Retribusi & land value capture.'},
+ {k:'sekolah',n:'Kompleks sekolah terpadu SD–SMA',c:.3,z:['banua'],t:2,g:'Kota & hunian',d:'Satu kompleks SD, SMP & SMA (±2 ha); PAUD/TK ada di lantai podium rusun. Melayani hunian radius 16 tile (target 4 kompleks).'},
+ {k:'rs',n:'Rumah sakit vertikal 250 TT',c:.8,z:['banua'],t:2,g:'Kota & hunian',d:'Melayani hunian radius 14 tile. RS ke-1 di Fase 1 (SBN), RS ke-2 di Fase 2 (KPBU), total ±490 TT.'},
+ {k:'riset',n:'Akademi Vokasi Maritim-Energi',c:1,z:['banua'],t:3,g:'Kota & hunian',d:'500 lapangan kerja; warga lokal Kotabaru dilatih jadi operator pelabuhan jarak jauh.'},
+ {k:'cc',n:'Command Center & Digital Twin',c:6.2,z:['banua'],t:2,g:'Kota & hunian',max:1,d:'Command Center, Data Center Tier-IV & VR Digital Twin (Rp6,2 T). Open-budget & X-Road: kebocoran anggaran turun dari 10% ke 0%.'},
+ {k:'depo',n:'Depo SkyShuttle & Robobus',c:.1,kp:2,z:['banua','hulu'],t:2,g:'Jaringan',d:'Pengisian daya kereta & Robobus dari mikrogrid EBT (10 MW). Tanpa depo, stasiun tidak beroperasi. Menempel arteri/Koridor B. Armada dibiayai KPBU.'},
+ {k:'swap',n:'Tukar baterai truk',c:.05,z:['bandar'],t:1,g:'Pelabuhan & industri',d:'Stasiun CATL QIJI: baterai truk listrik diganti ±5 menit. Truk hanya beroperasi di Zona 2, nol truk di Zona 3. 5 MW.'},
+ {k:'puskesmas',n:'Puskesmas / Pustu',c:.05,z:['banua'],t:2,g:'Kota & hunian',d:'Layanan kesehatan dasar (target 3 puskesmas + 4 pustu); bersama RS melayani hunian radius 14 tile.'},
+ {k:'pcs',n:'Port Community System',c:3.2,z:['bandar'],t:2,g:'Pelabuhan & industri',max:1,d:'Izin pelabuhan satu pintu, gerbang otomatis AI & integrasi NLE (Rp3,2 T). Waktu tunggu kontainer turun dari ±3 hari ke <24 jam: pendapatan pelabuhan +10%.'},
+ {k:'hutan',n:'Hutan penyangga',c:.0001,z:['hulu'],p:1,t:1,g:'Lingkungan',d:'RTH hutan penyangga Zona 4 (target 1.600 ha = 1.600 tile). Peredam bising & resapan air.'},
+ {k:'pusatriset',n:'Pusat Riset Maritim-EBT',c:.8,z:['banua'],t:3,g:'Kota & hunian',max:1,d:'Riset pelabuhan hijau & energi terbarukan (±4 ha). 300 lapangan kerja.'}];
+const K={};T.forEach((t,i)=>{if(t)K[t.k]=i});
+const TOOLS=T.slice(1).map(t=>t.k).concat(['hapus','geser']);
+const ty=new Uint8Array(N*N),dv=new Float32Array(N*N),by=new Int16Array(N*N);
+let S,undo=[],tool='geser',M=null;
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>v.toLocaleString('id-ID',{maximumFractionDigits:d});
+const rp=v=>(v<0?'−':'')+(Math.abs(v)<1&&v!==0?'Rp'+fmt(Math.abs(v)*1000,0)+' M':'Rp'+fmt(Math.abs(v))+' T');
+const pct=v=>fmt(Math.min(1,v)*100,0)+'%';
+const tahap=()=>S.year<=4?1:S.year<=6?2:3;
+const START={mangrove:2,hutan:2,arteri:2,jalan:2,rel:2,stasiun:2,turbin:2,desal:2,plts:3,pltsa:3,industri:3,bess:3,polder:3,cc:3,dermaga:4,pcs:4,gudang:4,swap:4,depo:4,brt:4,halte:4,hunian:5,sekolah:5,rs:5,puskesmas:5,taman:5,komersial:7,riset:7,pusatriset:7};
+const JADWAL=[['Survei laut/angin/gempa, AMDAL, izin ruang laut & desain',1,2],['Penanaman mangrove ≥100 m & relokasi terumbu karang',2,4],['Konstruksi inti: pelabuhan, EBT 1.450 MW, air & jaringan TI',2,5],['Uji coba listrik 24 jam, keamanan & siber',4,5],['Pelabuhan beroperasi perdana & sewa lahan',5,8],['Ekspansi gedung & pabrik swasta (syarat terisi ≥75%)',7,12],['Operasi matang 350rb jiwa & perawatan → lunas thn 25',6,30]];
+const EXP=(i,k)=>{const r=i/N|0;return k==='hunian'?r>=60:k==='industri'?r>=38:0};
+function occ(k){let n=0,d=0;for(let i=0;i<N*N;i++)if(ty[i]===k){n++;d+=dv[i]}return n?d/n:0}
+function fresh(){S={year:1,kas:SBN[0],debt:SBN[0],rate:.065,cum:0,capex:0,capY:0,kpbu:0,hist:[],cover:0,bep:0,lunas:0,rep:0};ty.fill(0);dv.fill(0);by.fill(0);undo=[]}
+function save(){try{const t=[],d=[];for(let i=0;i<N*N;i++)if(ty[i]){t.push(i,ty[i],by[i]);if(dv[i])d.push(i,Math.round(dv[i]*100))}localStorage.setItem(SAVE,JSON.stringify({S,t,d}))}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem(SAVE));if(!o||!o.S)return false;fresh();S=Object.assign(S,o.S);for(let j=0;j<o.t.length;j+=3){ty[o.t[j]]=o.t[j+1];by[o.t[j]]=o.t[j+2]}for(let j=0;j<o.d.length;j+=2)dv[o.d[j]]=o.d[j+1]/100;return true}catch(e){return false}}
+
+/* ---------- simulation (dikalibrasi ke KONSEP-KOTA-SARANJANA.md) ---------- */
+const net=i=>T[ty[i]]&&T[ty[i]].net;
+function flood(kind){const s=new Uint8Array(N*N),q=[];const add=i=>{if(!s[i]&&net(i)===kind){s[i]=1;q.push(i)}};
+ for(let r=0;r<N;r++){add(r*N);add(r*N+N-1)}if(kind==='road')for(let c=0;c<N;c++)add((N-1)*N+c);
+ while(q.length){const i=q.pop(),r=i/N|0,c=i%N;if(c>0)add(i-1);if(c<N-1)add(i+1);if(r>0)add(i-N);if(r<N-1)add(i+N)}return s}
+function near(i,m,rad){const r=i/N|0,c=i%N;for(let a=Math.max(0,r-rad);a<=Math.min(N-1,r+rad);a++)for(let b=Math.max(0,c-rad);b<=Math.min(N-1,c+rad);b++)if(m[a*N+b])return true;return false}
+function adj(i,f){const r=i/N|0,c=i%N;return(c>0&&f(i-1))||(c<N-1&&f(i+1))||(r>0&&f(i-N))||(r<N-1&&f(i+N))}
+function stamp(list,rad){const m=new Uint8Array(N*N);for(const i of list){const r=i/N|0,c=i%N;for(let a=Math.max(0,r-rad);a<=Math.min(N-1,r+rad);a++)for(let b=Math.max(0,c-rad);b<=Math.min(N-1,c+rad);b++)m[a*N+b]=1}return m}
+const onLine=j=>ty[j]===K.arteri||ty[j]===K.brt;
+function compute(){
+ const L={};for(const t of T)if(t)L[t.k]=[];for(let i=0;i<N*N;i++)if(ty[i])L[T[ty[i]].k].push(i);
+ const cnt={};for(const k in L)cnt[k]=L[k].length;
+ const road=flood('road'),rail=flood('rail');
+ const conn=(i,rad=3)=>near(i,road,rad)||near(i,rail,rad);
+ const railOK=L.stasiun.some(i=>adj(i,j=>rail[j]));
+ const dm=L.dermaga.filter(i=>conn(i,4)),D=dm.length;
+ let pop=0,ind=0,kom=0;for(const i of L.hunian)pop+=dv[i]*912;for(const i of L.industri)ind+=dv[i];for(const i of L.komersial)kom+=dv[i];
+ const wProd=pop/1000+ind*.05,wCap=cnt.pltsa*150,wDone=Math.min(wProd,wCap);
+ const pltsaOut=50*cnt.pltsa*Math.max(.5,Math.min(1,wProd/(wCap||1)));
+ const inter=cnt.turbin*30+cnt.plts*15+cnt.polder*5,firm=Math.min(inter,inter*.6+cnt.bess*80),supply=firm+pltsaOut;
+ const depoOK=L.depo.some(i=>adj(i,j=>road[j]&&onLine(j)));
+ const demand=D*25+ind*.3+cnt.gudang*5+kom*.5+pop*.001+cnt.desal*10+cnt.cc*5+cnt.riset*5+cnt.rs*3+cnt.sekolah+cnt.stasiun*3+cnt.polder+cnt.depo*10+cnt.swap*5+cnt.puskesmas*.3+cnt.pcs*2+cnt.pusatriset*3;
+ const pr=demand?Math.min(1,supply/demand):1;
+ const wDem=pop/1000+ind*.1+cnt.gudang,wSup=cnt.desal*100,wr=wDem?Math.min(1,wSup/wDem):1;
+ let jobs=D*1500+ind*70+cnt.gudang*150+kom*200+cnt.riset*500+cnt.rs*300+cnt.sekolah*80+cnt.pltsa*100+cnt.desal*50+cnt.cc*500+cnt.stasiun*100+cnt.depo*300+cnt.swap*40+cnt.puskesmas*50+cnt.pcs*200+cnt.pusatriset*300;
+ jobs+=pop*.15;const labor=pop*.5+20000,ef=.5+.5*(jobs?Math.min(1,labor/jobs):1);
+ const halte=depoOK?L.halte.filter(i=>adj(i,j=>road[j]&&onLine(j))):[];
+ const mB=stamp(halte,4),mS=stamp(L.sekolah,16),mR=stamp(L.rs.concat(L.puskesmas),14),mT=stamp(L.taman,5);
+ let cov=0;for(const i of L.hunian)if(mB[i])cov+=dv[i]*912;
+ let mg=0;for(let r=18;r<20;r++)for(let c=0;c<N;c++){const k=ty[r*N+c];if(k===K.mangrove||(k&&T[k].net))mg++}
+ const mang=mg/(2*N),art=L.arteri.length/N,safe=art>=.9&&mang>=.8;
+ const cargo=ind+cnt.gudang*8,util=Math.min(1,.35+cargo/(80*Math.max(D,1))),railF=railOK?1:.6;
+ let port=0;for(const i of dm)port+=(cnt.pcs?.53:.48)*util*Math.max(0,Math.min(1,(S.year-by[i])/5))*railF*pr*ef;
+ const rev={port,ind:ind*.0122*pr*ef,list:Math.min(supply,demand)*.0019+Math.min(wSup,wDem)*.0011,fisk:pop*.000008+kom*.002,
+  hijau:cnt.turbin*.004+mg*.0006+cnt.pltsa*.01+cnt.plts*.002,hpl:S.year>=5&&S.year<=11?5*Math.min(1,cnt.industri/1000):0};
+ const gross=rev.port+rev.ind+rev.list+rev.fisk+rev.hijau+rev.hpl,leak=cnt.cc?0:gross*.1,rob=!safe&&S.year>6?gross*.05:0,opex=S.capex*.0225,kupon=S.debt*S.rate;
+ const capMW=cnt.turbin*30+cnt.plts*15+cnt.polder*5+cnt.pltsa*50,peak=demand*.32,gwhP=(cnt.plts*15*.18+cnt.polder*5*.15+cnt.turbin*30*.3+pltsaOut*.8)*8.76,gwhC=peak*.78*8.76;
+ return{capMW,peak,gwhP,gwhC,L,cnt,road,rail,railOK,D,pop,ind,kom,supply,demand,pr,wr,wProd,wDone,jobs,labor,depoOK,halte:halte.length,brtCov:pop?cov/pop:0,mS,mR,mT,mang,safe,rev,gross,leak,rob,opex,kupon,op:gross-leak-rob-opex,conn};
+}
+function endYear(){
+ const m=compute();
+ if(S.year<=6&&S.kas>0){S.capY=(S.capY||0)+S.kas;S.capex+=S.kas;S.kas=0}
+ const net=m.op-m.kupon;let pay=0;if(net>=0){pay=Math.min(S.debt,net);S.debt-=pay;S.kas+=net-pay}else S.debt-=net;S.cum+=m.op;
+ const exp=(S.capY||0)+m.gross-m.op+m.kupon;
+ S.hist.push({y:S.year,rev:m.gross,exp,net:m.gross-exp,saldo:S.kas-S.debt,kas:S.kas,debt:S.debt,op:m.op,kupon:m.kupon,pop:m.pop});
+ if(!S.cover&&S.year>1&&m.op>=m.kupon&&m.kupon>0)S.cover=S.year;
+ if(!S.bep&&S.cum>=200)S.bep=S.year;
+ if(!S.lunas&&S.year>=6&&S.debt<=.001)S.lunas=S.year;
+ const resD=m.jobs-m.pop*.5>0;
+ for(const i of m.L.industri)if(m.conn(i,4))dv[i]=Math.min(1,dv[i]+.3*m.pr*(m.D?1:.2));
+ for(const i of m.L.hunian)if(m.conn(i)){let g=(resD?.4:0)*m.pr*m.wr*(m.mS[i]?1:.5)*(m.mR[i]?1:.75)*(m.mT[i]?1.15:1);dv[i]=Math.min(1,dv[i]+g)}
+ const kg=m.kom<m.pop/2500?.25:.03;for(const i of m.L.komersial)if(m.conn(i))dv[i]=Math.min(1,dv[i]+kg*m.pr);
+ const y=S.year;S.year++;S.capY=0;if(S.year<=6){S.kas+=SBN[S.year-1];S.debt+=SBN[S.year-1]}
+ const b=autoBuild();undo=[];save();refresh();
+ toast(`Tahun ${y} selesai · arus kas operasional ${rp(m.op)} · kupon ${rp(m.kupon)}`+(b.done?` · tahun ${S.year}: ${fmt(b.done,0)} petak dibangun (${rp(b.cost)})`:'')+(S.lunas===y?' · 🎉 SBN LUNAS PENUH':'')+(net<0?` · defisit ${rp(-net)} ditambahkan ke utang`:pay>0?` · cicil utang ${rp(pay)}`:''));
+ if(S.year===31&&!S.rep){S.rep=1;report()}
+}
+function report(){const h=S.hist;$('repBody').innerHTML=`<p>Kas akhir <b>${rp(S.kas)}</b>, utang SBN ${rp(S.debt)} → posisi bersih <b>${rp(S.kas-S.debt)}</b>. Populasi ${fmt(h.length?h[h.length-1].pop:0,0)} jiwa. Investasi swasta (KPBU) tercatat ${rp(S.kpbu||0)}.</p><p>Arus kas ≥ kupon: <b>${S.cover?'Tahun '+S.cover:'belum'}</b> (KONSEP: thn 8) · BEP pokok Rp200 T: <b>${S.bep?'Tahun '+S.bep:'belum'}</b> (KONSEP: thn 15) · Lunas penuh: <b>${S.lunas?'Tahun '+S.lunas:'belum'}</b> (KONSEP: thn 25 dengan sukuk 6,50%; thn 33 dengan SBN 7,85%).</p>`;$('rep').classList.add('on')}
+
+/* ---------- building ---------- */
+function check(i,k){const t=T[k],r=i/N|0,z=zoneOf(r);
+ if(S.year<(START[t.k]||1))return t.n+' dibangun mulai tahun '+START[t.k]+' (jadwal PPT)';
+ if(!t.z.includes(z))return t.n+' hanya boleh di '+t.z.map(x=>ZN[x]).join(' / ');
+ if(ty[i])return 'Tile sudah terisi. Pakai Bulldozer dulu.';
+ if(k===K.dermaga&&r<14)return 'Dermaga harus dekat pantai (4 baris laut terdekat).';
+ if(k===K.turbin&&r<6)return 'Turbin terlalu jauh ke laut lepas.';
+ if((k===K.halte||k===K.depo)&&!adj(i,onLine))return t.n+' harus menempel arteri atau Koridor B.';
+ if(k===K.stasiun&&!adj(i,j=>ty[j]===K.rel))return 'Stasiun harus menempel rel barang.';
+ if(t.max&&ty.indexOf(k)>=0)return 'Hanya boleh satu '+t.n+'.';
+ if(S.year<=6&&S.kas<t.c)return 'Kas tidak cukup ('+rp(t.c)+').';
+ return null}
+let stroke=null;
+function apply(i){if(tool==='hapus'){if(ty[i]){const k=ty[i];stroke.items.push({i,k,d:dv[i],b:by[i],c:T[k].c,kp:T[k].kp||0,del:1});S.capex-=T[k].c;S.kpbu-=T[k].kp||0;ty[i]=0;dv[i]=0}return}
+ const k=K[tool],e=check(i,k);if(e){if(ty[i]!==k)stroke.msg=stroke.msg||e;return}
+ ty[i]=k;dv[i]=0;by[i]=S.year;if(S.year<=6){S.kas-=T[k].c;S.capex+=T[k].c;S.capY=(S.capY||0)+T[k].c;S.kpbu=(S.kpbu||0)+(T[k].kp||0)}else S.kpbu=(S.kpbu||0)+T[k].c+(T[k].kp||0);stroke.items.push({i,k,c:T[k].c,kp:T[k].kp||0})}
+function doUndo(){const s=undo.pop();if(!s)return toast('Tidak ada yang bisa dibatalkan tahun ini.');
+ for(const it of s.reverse()){if(it.del){ty[it.i]=it.k;dv[it.i]=it.d;by[it.i]=it.b;S.capex+=it.c;S.kpbu+=it.kp}else{ty[it.i]=0;dv[it.i]=0;S.kas+=it.c;S.capex-=it.c;S.kpbu-=it.kp}}save();refresh()}
+
+/* ---------- rencana tata letak ---------- */
+function a4plan(){const L=[],add=(r,c,k)=>L.push([r*N+c,k]);
+ for(let c=0;c<N;c++)add(56,c,'arteri');
+ for(let c=0;c<N;c++)add(20,c,'jalan');for(let c=4;c<N;c+=9)for(let r=22;r<56;r++)add(r,c,'jalan');
+ for(let c=4;c<N;c+=9)for(let r=58;r<=71;r++)add(r,c+4,'jalan');for(const r of[62,72])for(let c=0;c<N;c++)if(c!==64)add(r,c,'jalan');for(const c of[32,96])for(let r=73;r<93;r++)add(r,c,'jalan');
+ for(const c of[32,96])for(let r=93;r<N;r++)add(r,c,'jalan');
+ for(let r=57;r<N;r++)add(r,64,'brt');
+ for(let c=3;c<N;c+=7)add(57,c,'halte');for(const r of[66,74,82,90,102])add(r,63,'halte');add(110,65,'depo');return L}
+function cityPlan(){const L=[],add=(r,c,k)=>L.push([r*N+c,k]),road=c=>c%9===4,A4=a4plan(),take=f=>A4.filter(([i,k])=>f(i/N|0,i%N,k)).forEach(x=>L.push(x));
+ const DM=[];for(let c=30;c<=96;c+=6)DM.push(c);const indRow=r=>{for(let c=14;c<=113;c++)if(!road(c))add(r,c,'industri')};
+ const PL=[];for(const r of[48,49])for(let c=24;c<=72;c++)if(!road(c))PL.push([r,c]);
+ take((r,c,k)=>r<=56);
+ for(let c=0;c<=60;c++)add(21,c,'rel');add(22,51,'stasiun');add(22,15,'stasiun');add(24,47,'pcs');for(const c of[10,60,110])add(24,c,'swap');
+ for(let r=18;r<20;r++)for(let c=0;c<N;c++)add(r,c,'mangrove');
+ for(let c=8;c<=116;c+=12)add(12,c,'turbin');
+ for(let j=0;j<65;j++)add(PL[j][0],PL[j][1],'plts');
+ for(let r=30;r<=45;r++)indRow(r);
+ for(const c of DM)add(17,c,'dermaga');
+ add(57,67,'cc');add(95,30,'pltsa');for(let r=95;r<101;r++)add(r,34,'bess');add(95,94,'desal');add(97,94,'desal');
+ take((r,c,k)=>r>56);
+ for(const[r,c]of[[66,16],[66,48],[66,80],[66,112]])add(r,c,'sekolah');for(const[r,c]of[[69,15],[69,45],[69,75],[69,95],[69,115],[86,70],[86,60]])add(r,c,'puskesmas');
+ for(let r=58;r<=60;r++)for(let c=0;c<N;c++)add(r,c,'hunian');for(let r=63;r<=77;r++)for(const c of[62,63,65,66])add(r,c,'hunian');
+ for(let c=0;c<N;c++)if(c<61||c>67)add(63,c,'taman');for(let r=78;r<=82;r++)for(let c=66;c<=70;c++)add(r,c,'taman');for(let c=0;c<=28;c++)add(73,c,'taman');
+ for(const c of DM)add(23,c+2,'gudang');
+ add(99,30,'pltsa');add(103,30,'pltsa');for(let r=99;r<=105;r+=2)add(r,94,'desal');for(const r of[94,96,98,100])add(r,98,'polder');
+ for(const[r,c]of[[68,34],[80,70]])add(r,c,'rs');add(57,61,'riset');add(57,96,'pusatriset');{let n=0;for(let r=115;r<N&&n<1600;r++)for(let c=0;c<N&&n<1600;c++)if(c!==32&&c!==64&&c!==96){add(r,c,'hutan');n++}}
+ for(const r of[64,65])for(let c=0;c<N;c++)if(c<61||c>67)add(r,c,'komersial');return L}
+const inTod=(r,c)=>(r>=58&&r<=61)||(r>=63&&r<=92&&c>=60&&c<=68&&c!==64);
+function autoBuild(){const keep=tool;stroke={items:[],msg:null};let done=0;
+ const ok={},quota={hunian:45,industri:320};for(const k of['hunian','industri'])ok[k]=S.year>=7&&occ(K[k])>=.75;
+ for(const[i,k,x]of PLAN){if(ty[i]===K[k])continue;if(x){if(!ok[k]||quota[k]<=0)continue;quota[k]--}if(check(i,K[k]))continue;tool=k;apply(i);done++}
+ tool=keep;const cost=stroke.items.reduce((a,b)=>a+b.c,0);stroke=null;return{done,cost}}
+let PLAN=null,hl=0;
+
+/* ---------- rendering (pencahayaan dari kanan atas, bayangan ke kiri) ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let dpr=1,W=0,H=0,zoom=1,ox=0,oy=0,hover=-1,dirty=true;
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function resize(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;dirty=true}
+function center(c,r,z){zoom=z;const rr=N-1-r,X=(c-rr)*16,Y=(c+rr)*8+8;ox=W/2-X*zoom;oy=H/2-Y*zoom}
+const hs=i=>{let x=Math.imul(i+1,2654435761)>>>0;x^=x>>>15;x=Math.imul(x,2246822519)>>>0;x^=x>>>13;return((x>>>0)%10007)/10007};
+function hex(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+const SH={};function sh(h,f){const key=h+f;if(SH[key])return SH[key];const a=hex(h).map(v=>Math.round(f>0?v+(255-v)*f:v*(1+f)));return SH[key]=`rgb(${a})`}
+function poly(p,f){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)ctx.lineTo(p[j],p[j+1]);ctx.closePath();ctx.fillStyle=f;ctx.fill()}
+function dia(X,Y,k,f,h=0){const cy=Y+8-h;poly([X,cy-8*k,X+16*k,cy,X,cy+8*k,X-16*k,cy],f)}
+function box(X,Y,k,h,col,base=0,dx=0,dy=0){const cx=X+dx,cy=Y+8-base+dy;
+ poly([cx-16*k,cy,cx,cy+8*k,cx,cy+8*k-h,cx-16*k,cy-h],sh(col,-.3));
+ poly([cx,cy+8*k,cx+16*k,cy,cx+16*k,cy-h,cx,cy+8*k-h],sh(col,-.12));
+ poly([cx,cy-8*k-h,cx+16*k,cy-h,cx,cy+8*k-h,cx-16*k,cy-h],col)}
+function shadow(X,Y,k,h,dx=0,dy=0){const s=Math.min(h,70)*.5,cx=X+dx,cy=Y+8+dy;ctx.globalAlpha=.2;
+ poly([cx,cy+8*k,cx-s,cy+8*k-.3*s,cx-16*k-s,cy-.3*s,cx-s,cy-8*k-.3*s,cx,cy-8*k,cx+16*k,cy],'#0a1a10');ctx.globalAlpha=1}
+function prism(cx,cy,ux,uy,vx,vy,h,col){
+ poly([cx+ux+vx,cy+uy+vy,cx-ux+vx,cy-uy+vy,cx-ux+vx,cy-uy+vy-h,cx+ux+vx,cy+uy+vy-h],sh(col,-.3));
+ poly([cx+ux-vx,cy+uy-vy,cx+ux+vx,cy+uy+vy,cx+ux+vx,cy+uy+vy-h,cx+ux-vx,cy+uy-vy-h],sh(col,-.12));
+ poly([cx+ux+vx,cy+uy+vy-h,cx-ux+vx,cy-uy+vy-h,cx-ux-vx,cy-uy-vy-h,cx+ux-vx,cy+uy-vy-h],col)}
+function windows(X,Y,k,h,base,col,step=4.5,dx=0,dy=0){const cx=X+dx,cy=Y+8-base+dy;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.setLineDash([1.6,1.5]);ctx.beginPath();
+ for(let y=4;y<h-2;y+=step){ctx.moveTo(cx-16*k*.88,cy+8*k*.12-y);ctx.lineTo(cx-16*k*.12,cy+8*k*.88-y);ctx.moveTo(cx+16*k*.12,cy+8*k*.88-y);ctx.lineTo(cx+16*k*.88,cy+8*k*.12-y)}ctx.stroke();ctx.setLineDash([])}
+function tree(x,y,s,c1,c2){ctx.fillStyle='#5b4128';ctx.fillRect(x-.6,y-2,1.2,3);ctx.fillStyle=c1;ctx.beginPath();ctx.arc(x,y-3*s,3.2*s,0,7);ctx.fill();ctx.fillStyle=c2;ctx.beginPath();ctx.arc(x+.9*s,y-4*s,1.8*s,0,7);ctx.fill()}
+const GC=[];
+function groundCol(r,c){const z=zoneOf(r),h=hs(r*N+c);
+ if(z==='laut'){const f=r/18,j=(h-.5)*8;return`rgb(${Math.round(14+38*f+j)},${Math.round(78+78*f+j)},${Math.round(116+56*f+j)})`}
+ const b={bakau:'#6c7a4c',bandar:'#c6c1b6',arteri:'#b9a988',banua:'#a3c98a',hulu:'#8fad6b'}[z];return sh(b,(h-.5)*.09)}
+for(let r=0;r<N;r++)for(let c=0;c<N;c++)GC[r*N+c]=groundCol(r,c);
+const DIRS=[[1,0,8,4],[-1,0,-8,-4],[0,-1,-8,4],[0,1,8,-4]];
+function links(i,ok){const r=i/N|0,c=i%N,o=[];for(const[dc,dr,x,y]of DIRS){const cc=c+dc,r2=r+dr;if(cc>=0&&cc<N&&r2>=0&&r2<N&&ok(ty[r2*N+cc]))o.push([x,y])}return o}
+function strokes(X,Y,o,w,col,dash){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.setLineDash(dash||[]);ctx.beginPath();
+ if(!o.length){ctx.moveTo(X-4,Y+6);ctx.lineTo(X+4,Y+10)}for(const[x,y]of o){ctx.moveTo(X,Y+8);ctx.lineTo(X+x,Y+8+y)}ctx.stroke();ctx.setLineDash([])}
+function strokes2(X,Y,o,w,col,dash){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='butt';ctx.setLineDash(dash||[]);ctx.beginPath();if(!o.length){ctx.moveTo(X-4,Y+6);ctx.lineTo(X+4,Y+10)}for(const[x,y]of o){ctx.moveTo(X,Y+8);ctx.lineTo(X+x,Y+8+y)}ctx.stroke();ctx.setLineDash([])}
+const isRoad=k=>k&&T[k].net==='road',isRail=k=>k===K.rel||k===K.stasiun,isLine=k=>k===K.arteri||k===K.brt;
+const CARS=['#d8dde2','#3a6ea5','#c4473d','#f2f2f2','#2f3a44','#e0b040'];
+function road(i,X,Y,o,w,ultra){dia(X,Y,.5,'#b7b2a6');strokes(X,Y,o,w,'#4a4f56');if(ultra){ctx.lineCap='butt';strokes2(X,Y,o,.7,'#efe6c8',[2.4,2.4])}
+ const h=hs(i);if(ultra&&h<.32&&o.length){const[x,y]=o[(h*97|0)%o.length],f=.25+h*1.4;const r=i/N|0;
+  if(zoneOf(r)==='bandar')box(X+x*f+1.5,Y+y*f-1,.16,4.2,'#eef1f3');else box(X+x*f+1.5,Y+y*f-1,.11,2.4,CARS[(h*991|0)%6])}}
+function guide(i,X,Y,t,along){const o=links(i,isLine);ctx.fillStyle='#aab2b9';ctx.fillRect(X-1.3,Y+8-18,2.6,18);ctx.fillStyle='#8a939b';ctx.fillRect(X,Y+8-18,1.3,18);
+ ctx.save();ctx.translate(0,-18);strokes(X,Y,o,3.6,'#8f98a0');ctx.translate(0,-1);strokes(X,Y,o,3.2,'#eef1f3');ctx.restore();
+ if(RM.matches)return;const c=i%N,r=i/N|0,pos=along==='c'?c:r,lo=along==='c'?0:57,len=along==='c'?N:N-57;
+ for(const[sp,ph]of[[.0021,0],[-.0021,.5]]){let p=((t*sp+ph*len)%len+len)%len+lo;if(Math.floor(p)!==pos)continue;const f=p-pos-.5,[vx,vy]=along==='c'?[16,8]:[16,-8];
+  for(const g of[-.2,.2])prism(X+vx*(f+g),Y+8+vy*(f+g)-20,vx*.11,vy*.11,along==='c'?-2.2:2.2,1.1,4.2,'#f5f7f8');
+  ctx.fillStyle='#1f8f86';ctx.fillRect(X+vx*f-3,Y+8+vy*f-23.5,6,1.2)}}
+function sprite(i,X,Y,k,t,ultra){const d=dv[i],key=T[k].k,h=hs(i);
+ switch(key){
+ case'jalan':road(i,X,Y,links(i,isRoad),6.5,ultra);break;
+ case'brt':road(i,X,Y,links(i,isRoad),7,ultra);guide(i,X,Y,t,'r');break;
+ case'arteri':{box(X,Y,1,3,'#a99472');ctx.save();ctx.translate(0,-3);const o=links(i,isRoad);strokes2(X,Y,o,12,'#41464d');strokes2(X,Y,o,2.4,'#5f9b51');if(ultra){ctx.save();ctx.translate(-2.6,1.3);strokes2(X,Y,o,.6,'#efe6c8',[2.4,2.4]);ctx.translate(5.2,-2.6);strokes2(X,Y,o,.6,'#efe6c8',[2.4,2.4]);ctx.restore()}ctx.restore();guide(i,X,Y-3,t,'c');break}
+ case'rel':{const o=links(i,isRail);strokes(X,Y,o,6,'#9a9286');strokes(X,Y,o,5,'#5e4a38',[1.1,1.7]);ctx.save();ctx.translate(0,-1.1);strokes(X,Y,o,.7,'#d9dde1');ctx.translate(0,2.2);strokes(X,Y,o,.7,'#d9dde1');ctx.restore();break}
+ case'mangrove':dia(X,Y,.95,'#56653c');ctx.globalAlpha=.5;dia(X,Y,.4,'#4d7f86',0);ctx.globalAlpha=1;
+  for(let j=0;j<6;j++){const a=hs(i*7+j),b=hs(i*13+j),x=X+(a-.5)*20,y=Y+8+(b-.5)*9,s=2.6+a*2.2;ctx.strokeStyle='#4a3a22';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(x-2,y+1.5);ctx.lineTo(x,y-1);ctx.lineTo(x+2,y+1.5);ctx.stroke();
+   ctx.fillStyle='#1f4f2f';ctx.beginPath();ctx.arc(x,y-s*.8,s,0,7);ctx.fill();ctx.fillStyle='#2f6e3e';ctx.beginPath();ctx.arc(x+.6,y-s*1.1,s*.7,0,7);ctx.fill();ctx.fillStyle='#4d9156';ctx.beginPath();ctx.arc(x+1,y-s*1.4,s*.35,0,7);ctx.fill()}break;
+ case'turbin':{const sea=zoneOf(i/N|0)==='laut';if(sea){ctx.fillStyle='#c7cdd2';ctx.beginPath();ctx.ellipse(X,Y+8,3.2,1.6,0,0,7);ctx.fill()}
+  ctx.globalAlpha=.18;ctx.strokeStyle='#081218';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X,Y+8);ctx.lineTo(X-16,Y+3);ctx.stroke();ctx.globalAlpha=1;
+  const top=Y+8-44;poly([X-1.7,Y+8,X-.7,top,X+.7,top,X+1.7,Y+8],'#eef2f4');poly([X,Y+8,X,top,X+.7,top,X+1.7,Y+8],'#d3d9de');
+  box(X,top+2,.17,2.6,'#e6eaed',0,1.5,-9);const a=(RM.matches?0:t*.0021)+h*6,hx=X-.6,hy=top-.6;
+  for(let j=0;j<3;j++){const b=a+j*2.094,ex=hx+Math.cos(b)*17,ey=hy+Math.sin(b)*17,px=-Math.sin(b)*1.3,py=Math.cos(b)*1.3;poly([hx+px,hy+py,ex,ey,hx-px*.3,hy-py*.3],'#f7f9fa')}
+  ctx.fillStyle='#d0d6db';ctx.beginPath();ctx.arc(hx,hy,1.4,0,7);ctx.fill();break}
+ case'plts':shadow(X,Y,.86,6);box(X,Y,.86,5,'#e4e6e8');for(const j of[-1,0,1]){const cx=X+16*j*.3,cy=Y+8-8*j*.3-6.5;prism(cx,cy,6.4,3.2,-1.9,.95,.8,'#21447c');ctx.strokeStyle='rgba(150,190,240,.55)';ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(cx-6.4+1.2,cy-3.2-1.2);ctx.lineTo(cx+6.4+1.2,cy+3.2-1.2);ctx.stroke()}break;
+ case'industri':if(d<.05){dia(X,Y,.86,'#bdb7aa');lotLine(X,Y,'#e8c35a')}else{const c=['#d9d6cf','#c9d3dc','#ddd2bd'][(h*3)|0],hh=6+d*7;shadow(X,Y,.86,hh);box(X,Y,.86,hh,c);
+  if(h<.5){for(const j of[-.4,0,.4])prism(X+16*j*.86*.5,Y+8-hh-8*j*.86*-.5*0+0-1,10*.86*.55,5*.86*.55,-2,1,.6,'#24457a')}else{ctx.strokeStyle=sh(c,-.25);ctx.lineWidth=.8;ctx.beginPath();for(const j of[-.5,0,.5]){ctx.moveTo(X-8*.86+16*j*.5,Y+8-hh-4*.86+8*j*.5);ctx.lineTo(X+8*.86+16*j*.5,Y+8-hh+4*.86+8*j*.5)}ctx.stroke()}}break;
+ case'gudang':shadow(X,Y,.88,11);box(X,Y,.88,11,'#f1f4f6');poly([X-14.1,Y+8-3,X,Y+8+7-3,X,Y+8+7-5,X-14.1,Y+8-5],'#2f7fc8');poly([X,Y+8+7-3,X+14.1,Y+8-3,X+14.1,Y+8-5,X,Y+8+7-5],'#3b8fd8');box(X,Y,.18,2.5,'#9aa3ab',11,-4,0);box(X,Y,.18,2.5,'#9aa3ab',11,5,1);break;
+ case'stasiun':dia(X,Y,.95,'#a9a49a');for(const p of[-6,6]){ctx.fillStyle='#7a838b';ctx.fillRect(X+p-.5,Y+8-7+p*.25,1,7)}box(X,Y,.9,1.6,'#e0703a',7);break;
+ case'dermaga':{box(X,Y,1,4,'#a9b0b6');for(let j=0;j<6;j++){const a=hs(i*5+j),cx=-7+(j%3)*5,cy=(j/3|0)*3-1;box(X,Y,.15,3+((a*3)|0)*2.2,['#c0504d','#2f6db5','#e0a030','#3e8e5a','#e6e6e6'][(a*5)|0],4,cx,cy)}
+  const L=[[X-2,Y+6],[X+6,Y+10]],ht=30;ctx.strokeStyle='#e8562a';ctx.lineWidth=1.6;ctx.beginPath();for(const[x,y]of L){ctx.moveTo(x,y);ctx.lineTo(x,y-ht);ctx.moveTo(x-3,y+1.5);ctx.lineTo(x-3,y-ht+1.5)}
+  ctx.moveTo(L[0][0],L[0][1]-ht);ctx.lineTo(L[1][0],L[1][1]-ht);ctx.moveTo(L[0][0]-3,L[0][1]-ht+1.5);ctx.lineTo(L[1][0]-3,L[1][1]-ht+1.5);ctx.stroke();
+  ctx.strokeStyle='#f07a3c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X+8,Y+8-ht-3);ctx.lineTo(X-15,Y+8+9-ht);ctx.stroke();box(X+1,Y-ht+1,.16,3,'#f2f2f2',0,0,0);break}
+ case'bess':dia(X,Y,.95,'#b9b6aa');for(const[a,b]of[[-6,-1],[0,2],[6,-1],[0,-4]]){box(X,Y,.24,5,'#eef1f2',0,a,b);ctx.fillStyle='#3e9a6a';ctx.fillRect(X+a-3.5,Y+8+b-3,3.5,.9)}break;
+ case'pltsa':{shadow(X,Y,.8,14);box(X,Y,.8,13,'#a9b4aa');box(X,Y,.82,1.2,'#6f7d72',13);const cx=X+7,cy=Y+3;shadow(X,Y,.12,34,7,-5);ctx.fillStyle='#d7dcdf';ctx.fillRect(cx-1.6,cy-36,3.2,36);ctx.fillStyle='#b9c0c5';ctx.fillRect(cx,cy-36,1.6,36);ctx.fillStyle='#c94c3a';ctx.fillRect(cx-1.6,cy-36,3.2,2);ctx.fillRect(cx-1.6,cy-31,3.2,1.5);
+  if(!RM.matches)for(let j=0;j<3;j++){const q=((t*.008+j*9)%26)/26;ctx.fillStyle=`rgba(255,255,255,${.5*(1-q)})`;ctx.beginPath();ctx.arc(cx+q*6,cy-38-q*18,2+q*4,0,7);ctx.fill()}break}
+ case'desal':dia(X,Y,.95,'#b7b4a8');box(X,Y,.35,6,'#e8ecef',0,6,2);for(const[a,b]of[[-7,0],[-1,-3],[0,3]]){const x=X+a,y=Y+8+b;ctx.fillStyle='#9fc3d6';ctx.fillRect(x-3.5,y-7,7,7);ctx.fillStyle='#8ab0c4';ctx.fillRect(x,y-7,3.5,7);ctx.fillStyle='#cfe6f1';ctx.beginPath();ctx.ellipse(x,y-7,3.5,1.7,0,0,7);ctx.fill()}break;
+ case'polder':dia(X,Y,.97,'#8d9aa3');dia(X,Y,.83,'#3a86b6');ctx.globalAlpha=.35;dia(X,Y,.4,'#9ad0ef',0);ctx.globalAlpha=1;for(const j of[-.5,0,.5])prism(X+16*j*.45,Y+8-8*j*.45,5,2.5,-1.3,.65,.5,'#1f3f72');break;
+ case'taman':dia(X,Y,.95,'#80bd68');ctx.strokeStyle='#e3d6b4';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(X-10,Y+5);ctx.quadraticCurveTo(X,Y+10,X+9,Y+11);ctx.stroke();for(let j=0;j<3;j++)tree(X+(hs(i*3+j)-.5)*18,Y+8+(hs(i*9+j)-.5)*8,1.1,'#2f8a4c','#4caa63');break;
+ case'hunian':if(d<.05){dia(X,Y,.86,'#b9c7a8');lotLine(X,Y,'#5fd38d')}else{const c=['#eef1f4','#f3ede2','#dfe8ee','#ebe6f0'][(h*4)|0],hh=10+d*48*(.7+.6*h);shadow(X,Y,.58,hh);box(X,Y,.58,hh,c);
+  if(ultra)windows(X,Y,.58,hh,0,'rgba(48,78,104,.55)');if(h>.72)dia(X,Y,.4,'#5ea85a',hh);else box(X,Y,.2,2.4,'#a7adb2',hh,2,-1);
+  if(d<.55&&h<.5){ctx.strokeStyle='#f2c14e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X+10,Y+8);ctx.lineTo(X+10,Y+8-hh-12);ctx.lineTo(X-4,Y+8-hh-12);ctx.stroke()}}break;
+ case'komersial':if(d<.05){dia(X,Y,.86,'#b7c3cf');lotLine(X,Y,'#6fb7e8')}else{const c=['#7fb8d8','#9cc9e0','#6aa7c9'][(h*3)|0],hh=8+d*34*(.8+.4*h);shadow(X,Y,.64,hh);box(X,Y,.64,hh,c);if(ultra)windows(X,Y,.64,hh,0,'rgba(255,255,255,.45)',3);box(X,Y,.5,2,'#dde7ee',hh)}break;
+ case'sekolah':shadow(X,Y,.82,8);box(X,Y,.82,7,'#f1dcb0');box(X,Y,.84,1.6,'#d4642c',7);if(ultra)windows(X,Y,.82,7,0,'rgba(60,70,90,.5)',3.5);break;
+ case'rs':shadow(X,Y,.82,16);box(X,Y,.82,15,'#f6f6f6');if(ultra)windows(X,Y,.82,15,0,'rgba(60,110,150,.45)');ctx.fillStyle='#d0483e';ctx.fillRect(X-9,Y+8-11,4,1.4);ctx.fillRect(X-7.7,Y+8-12.3,1.4,4);ctx.strokeStyle='#5a6a74';ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(X,Y+8-15,5,2.5,0,0,7);ctx.stroke();break;
+ case'riset':shadow(X,Y,.72,22);box(X,Y,.72,22,'#5cc0bf');if(ultra)windows(X,Y,.72,22,0,'rgba(255,255,255,.45)',3.2);ctx.fillStyle='#e7f4f3';ctx.beginPath();ctx.ellipse(X,Y+8-22,11,4.5,0,Math.PI,0);ctx.fill();break;
+ case'cc':shadow(X,Y,.86,18);box(X,Y,.86,9,'#dfe4e8');if(ultra)windows(X,Y,.86,9,0,'rgba(40,90,120,.5)',3.5);ctx.fillStyle='#21918a';ctx.beginPath();ctx.ellipse(X,Y+8-9,9.5,8,0,Math.PI,0);ctx.fill();ctx.fillStyle='rgba(255,255,255,.25)';ctx.beginPath();ctx.ellipse(X+3,Y+8-13,3,3.5,0,0,7);ctx.fill();
+  ctx.strokeStyle='#f2c14e';ctx.lineWidth=1.2;ctx.beginPath();ctx.ellipse(X,Y+8-9,9.5,3,0,0,7);ctx.stroke();ctx.strokeStyle='#8a939b';ctx.beginPath();ctx.moveTo(X,Y+8-17);ctx.lineTo(X,Y+8-27);ctx.stroke();break;
+ case'halte':dia(X,Y,.9,'#cfcac0');for(const p of[-5,5]){ctx.fillStyle='#9aa3ab';ctx.fillRect(X+p-.7,Y+8-16+p*.3,1.4,16)}box(X,Y,.66,2.6,'#e9eef1',16);box(X,Y,.72,1.2,'#21918a',21);ctx.strokeStyle='#7f8890';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X-8,Y+10);ctx.lineTo(X-3,Y-4);ctx.stroke();break;
+ case'swap':dia(X,Y,.95,'#a9a49a');for(const p of[-7,7]){ctx.fillStyle='#8a939b';ctx.fillRect(X+p-.6,Y+8-9+p*.2,1.2,9)}box(X,Y,.8,1.4,'#21918a',9);box(X,Y,.18,3,'#f2f2f2',0,-3,1);box(X,Y,.3,4,'#2f6db5',0,3,-1);box(X,Y,.12,2,'#3e9a6a',0,9,3);break;
+ case'hutan':dia(X,Y,.98,'#6f9a55');for(let j=0;j<(ultra?5:3);j++)tree(X+(hs(i*7+j)-.5)*22,Y+8+(hs(i*3+j)-.5)*10,1.1+hs(i+j)*.6,'#2b5f37','#3f8450');break;
+ case'pusatriset':shadow(X,Y,.7,18);box(X,Y,.7,17,'#7fc9b8');if(ultra)windows(X,Y,.7,17,0,'rgba(255,255,255,.45)',3.2);dia(X,Y,.5,'#2f6db5',17);break;
+ case'puskesmas':shadow(X,Y,.6,6);box(X,Y,.6,5,'#f4f1ea');box(X,Y,.62,1.2,'#3e9a6a',5);ctx.fillStyle='#d0483e';ctx.fillRect(X-6,Y+8-4,3,1);ctx.fillRect(X-5,Y+8-5,1,3);break;
+ case'pcs':shadow(X,Y,.8,16);box(X,Y,.8,14,'#cfd8df');if(ultra)windows(X,Y,.8,14,0,'rgba(30,80,120,.55)',3);box(X,Y,.55,2,'#21918a',14);ctx.strokeStyle='#8a939b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X+2,Y+8-16);ctx.lineTo(X+2,Y+8-26);ctx.stroke();break;
+ case'depo':shadow(X,Y,.94,10);box(X,Y,.94,9,'#d9dee2');for(const j of[-.45,0,.45])prism(X+16*j*.5,Y+8-9-8*j*.5*-1+0,6,3,-1.4,.7,.5,'#24457a');ctx.fillStyle='#21918a';ctx.fillRect(X-12,Y+8-4,8,1.3);break}}
+function lotLine(X,Y,c){ctx.strokeStyle=c;ctx.lineWidth=1;ctx.setLineDash([2.5,2]);ctx.beginPath();ctx.moveTo(X,Y+2);ctx.lineTo(X+13,Y+8);ctx.lineTo(X,Y+14);ctx.lineTo(X-13,Y+8);ctx.closePath();ctx.stroke();ctx.setLineDash([])}
+function decor(i,r,c,X,Y,t,ultra){const z=zoneOf(r),h=hs(i);
+ if(z==='laut'){if(ultra&&!RM.matches){const p=Math.sin(t*.0011+h*6.3)*4;ctx.strokeStyle=`rgba(255,255,255,${.1+.12*h})`;ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(X-5+p,Y+8+(h-.5)*7);ctx.lineTo(X+1+p,Y+11+(h-.5)*7);ctx.stroke()}
+  if(r===17&&!ty[i]){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X-16,Y+8);ctx.lineTo(X,Y);ctx.lineTo(X+16,Y+8);ctx.stroke()}
+  if(r===16&&ty[i+N]===K.dermaga&&h<.65){const cx=X,cy=Y+11,col=['#22324a','#2e3f2c','#4a2a2a'][(h*3)|0];prism(cx,cy,9,4.5,-3,1.5,4,col);for(let j=-2;j<=1;j++)prism(cx+j*3.4+1,cy+j*1.7+.5-4,1.5,.75,-2.3,1.15,2.2+hs(i+j)*2,['#c0504d','#2f6db5','#e0a030','#3e8e5a'][(hs(i*3+j)*4)|0]);prism(cx-7,cy-3.5-4,1.6,.8,-2.4,1.2,5,'#f2f2f2')}}
+ else if(z==='hulu'&&ultra&&h<.42){for(let j=0;j<2;j++)tree(X+(hs(i*5+j)-.5)*20,Y+8+(hs(i*11+j)-.5)*9,1+hs(i+j)*.5,'#2e6b3d','#47915a')}
+ else if(z==='banua'&&ultra&&h<.06)tree(X+(h-.03)*120,Y+8,1,'#3d8a4c','#5bb06a')}
+const dimQ=[],hlQ=[];
+function toTile(sx,sy){const a=(sx-ox)/zoom/16,b=(sy-oy)/zoom/8,c=Math.floor((a+b)/2),rr=Math.floor((b-a)/2);if(c<0||rr<0||c>=N||rr>=N)return-1;return(N-1-rr)*N+c}
+function draw(t){ctx.setTransform(dpr,0,0,dpr,0,0);const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0d3a4a');g.addColorStop(1,'#06222d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.setTransform(dpr*zoom,0,0,dpr*zoom,dpr*ox,dpr*oy);
+ const cs=[[0,-60*zoom],[W,-60*zoom],[0,H+80*zoom],[W,H+80*zoom]].map(([x,y])=>{const a=(x-ox)/zoom/16,b=(y-oy)/zoom/8;return[(a+b)/2,(b-a)/2]});
+ const c0=Math.max(0,Math.floor(Math.min(...cs.map(p=>p[0])))-1),c1=Math.min(N-1,Math.ceil(Math.max(...cs.map(p=>p[0])))+1),r0=Math.max(0,Math.floor(Math.min(...cs.map(p=>p[1])))-1),r1=Math.min(N-1,Math.ceil(Math.max(...cs.map(p=>p[1])))+1);
+ const fine=zoom>.45,ultra=zoom>.8;
+ for(let s=c0+r0;s<=c1+r1;s++)for(let c=Math.max(c0,s-r1);c<=Math.min(c1,s-r0);c++){const rr=s-c,r=N-1-rr,i=r*N+c,X=(c-rr)*16,Y=s*8;
+  dia(X,Y,1.02,GC[i]);const k=ty[i];
+  if(S.tod&&!k&&inTod(r,c))dia(X,Y,1,'rgba(255,138,61,.34)');
+  if(fine)decor(i,r,c,X,Y,t,ultra);
+  if(k&&hl&&k!==hl)dimQ.push([X,Y]);if(k&&hl===k)hlQ.push([X,Y]);
+  if(k)fine?sprite(i,X,Y,k,t,ultra):box(X,Y,.8,isRoad(k)||k===K.rel||k===K.mangrove||k===K.plts?0:k===K.hunian||k===K.komersial?6+dv[i]*20:6,k===K.mangrove?'#2f6b3f':k===K.plts?'#24457a':isRoad(k)?'#4d535b':k===K.hunian?'#e9edf2':k===K.industri?'#d9d3c5':'#d8d2c4')}
+ if(hl){for(const[X,Y]of dimQ)dia(X,Y,1,'rgba(6,26,34,.42)');ctx.strokeStyle='#ff8a3d';ctx.lineWidth=Math.max(1.5,2.5/zoom);for(const[X,Y]of hlQ){ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X+16,Y+8);ctx.lineTo(X,Y+16);ctx.lineTo(X-16,Y+8);ctx.closePath();ctx.stroke();if(!fine)dia(X,Y,1,'rgba(255,138,61,.85)')}
+  if(hlQ.length<=60){ctx.fillStyle='#ff8a3d';for(const[X,Y]of hlQ){ctx.beginPath();ctx.arc(X,Y-34,Math.max(4,8/zoom),0,7);ctx.fill()}}}dimQ.length=0;hlQ.length=0;
+ if(hover>=0){const r=hover/N|0,c=hover%N,rr=N-1-r,X=(c-rr)*16,Y=(c+rr)*8;const k=K[tool];const bad=k?check(hover,k):null;
+  ctx.strokeStyle=tool==='hapus'?'#ff6257':bad?'#ff6257':'#46c483';ctx.lineWidth=2/zoom+.5;ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X+16,Y+8);ctx.lineTo(X,Y+16);ctx.lineTo(X-16,Y+8);ctx.closePath();ctx.stroke()}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='700 13px Rubik,sans-serif';
+ for(const[r,nm]of[[9,'LAUT · ALUR KAPAL ALKI II'],[19,'ZONA 1 · KONSERVASI & ANGIN'],[38,'ZONA 2 · PELABUHAN & INDUSTRI'],[56,'ARTERI + SKYSHUTTLE'],[75,'ZONA 3 · KOTA & HUNIAN'],[110,'ZONA 4 · UTILITAS']]){
+  const rr=N-1-r,c=Math.max(2,Math.min(N-3,Math.round(((-ox)/zoom/16+(0-oy+H*.5)/zoom/8)/2)));const sx=ox+(c-rr)*16*zoom,sy=oy+((c+rr)*8+8)*zoom;
+  const w=ctx.measureText(nm).width+16,L0=W>820?250:10,R0=W>820?W-332:W-10,lx=Math.max(L0+w/2,Math.min(R0-w/2,sx)),ly=sy;if(ly<70||ly>H-(W>820?50:150))continue;
+  ctx.fillStyle='rgba(8,42,54,.8)';ctx.beginPath();ctx.roundRect(lx-w/2,ly-11,w,22,11);ctx.fill();ctx.fillStyle='#f3e6cc';ctx.textAlign='center';ctx.fillText(nm,lx,ly+4.5)}}
+let anim=true,lastD=0;function frame(t){if(dirty||(anim&&!RM.matches&&zoom>.45&&t-lastD>70)){draw(t);dirty=false;lastD=t}requestAnimationFrame(frame)}
+
+/* ---------- UI ---------- */
+function palette(){const g={},c=M?M.cnt:{};for(const t of T){if(!t)continue;(g[t.g]=g[t.g]||[]).push(t)}
+ $('pal').innerHTML=`<div class="grp"><h3>Bangunan di peta</h3><p class="hint">Klik untuk melihat letaknya.</p></div>`+Object.entries(g).map(([gr,ts])=>`<div class="grp"><h3>${gr}</h3>${ts.map(t=>{const n=c[t.k]||0;
+  return`<button class="tl${hl===K[t.k]?' sel':''}${n?'':' lock'}" data-t="${t.k}"><span>${t.n}</span><small>${n?fmt(n,0)+' petak':'thn '+(START[t.k]||1)+'+'}</small></button>`}).join('')}</div>`).join('')
+  +`<div class="grp"><h3>Lapisan</h3><button class="tl${S.tod?' sel':''}" id="bTod"><span>Pita hunian TOD</span><small>${S.tod?'tampil':'sembunyi'}</small></button></div><div id="desc"></div>`;
+ desc()}
+function desc(){const t=hl&&T[hl];$('desc').textContent=t?`${t.n}: ${t.d} Lokasi: ${t.z.map(x=>ZN[x]).join(', ')}.`:'Kota dibangun otomatis tiap tahun mengikuti rencana induk. Seret peta untuk menggeser, klik nama bangunan untuk menandai letaknya.'}
+function focusType(k){const L=[];for(let i=0;i<N*N;i++)if(ty[i]===k)L.push(i);if(!L.length)return;let r0=N,r1=0,c0=N,c1=0;for(const i of L){const r=i/N|0,c=i%N;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)}
+ const span=Math.max(r1-r0,c1-c0)+6,z=Math.max(.3,Math.min(1.6,Math.min(W,H)/(span*24)));center((c0+c1)/2,(r0+r1)/2,z);dirty=true}
+function row(lbl,val,ok){return`<div class="row"><span><i class="dot ${ok===1?'ok':ok===0?'':'w'}"></i>${lbl}</span><span>${val}</span></div>`}
+function refresh(){M=compute();const m=M;anim=m.cnt.turbin+m.cnt.arteri+m.cnt.brt+m.cnt.pltsa>0;dirty=true;
+ $('yr').textContent=S.year-1;$('yrl').textContent=S.year>1?'Akhir tahun':'Awal, tahun';$('bYear').textContent='Jalankan tahun '+S.year+' ▶';$('th').textContent=tahap();const sd=S.kas-S.debt;$('kas').textContent=(sd<0?'−':'+')+rp(Math.abs(sd));$('kas').style.color=sd<0?'var(--bad)':'var(--ok)';$('debt').textContent=rp(S.debt);
+ $('bRate').textContent='Kupon '+(S.rate>.07?'7,85%':'6,50% sukuk');
+ $('tgt').innerHTML=row('Kapasitas EBT terpasang',`${fmt(m.capMW,0)} / 1.450 MW`,m.capMW>=1400?1:2)+row('Beban puncak kota',`${fmt(m.peak,0)} MW`,m.pr>=1?1:0)+row('Produksi vs konsumsi',`${fmt(m.gwhP,0)} / ${fmt(m.gwhC,0)} GWh`,m.supply>=m.demand*1.1?1:m.pr>=1?2:0)+row('Pembangkit fosil','0 unit',1)
+  +row('Air bersih desalinasi',pct(m.wr),m.wr>=1?1:0)+row('Sampah terolah',pct(m.wProd?m.wDone/m.wProd:1),!m.wProd||m.wDone>=m.wProd?1:0)
+  +row('Sabuk mangrove ≥100 m',pct(m.mang),m.mang>=.9?1:m.mang>=.6?2:0)+row('Kargo lewat rel',m.railOK?'Ya':'Truk lewat kota',m.railOK?1:0)+row('Truk di zona hunian',m.railOK?'0 truk':'Ada',m.railOK?1:0)
+  +row('Warga dekat stasiun SkyShuttle',m.L.halte.length&&!m.depoOK?'Depo belum ada':pct(m.brtCov),m.brtCov>=.7?1:m.pop?0:2)+row('Ketahanan rob',m.safe?'Terlindungi':'Rentan',m.safe?1:0)
+  +row('RTH (taman + hutan + mangrove)',`${fmt(m.cnt.taman+m.cnt.hutan+m.cnt.mangrove,0)} ha · ${fmt((m.cnt.taman+m.cnt.hutan+m.cnt.mangrove)/150,0)}%`,(m.cnt.taman+m.cnt.hutan+m.cnt.mangrove)>=3000?1:2)+row('Kebocoran anggaran',m.cnt.cc?'0%':'10%',m.cnt.cc?1:0)+row('Populasi',`${fmt(m.pop,0)} / 350.000`,m.pop>=35e4?1:2)+row('Kerja / tenaga kerja',`${fmt(m.jobs,0)} / ${fmt(m.labor,0)}`,2);
+ $('fin').innerHTML=row('Pelabuhan (5 jt TEU)',rp(m.rev.port),2)+row('Sewa lahan & pajak industri',rp(m.rev.ind),2)+row('Listrik + air B2B',rp(m.rev.list),2)+row('PAD & retribusi',rp(m.rev.fisk),2)+row('Karbon & REC',rp(m.rev.hijau),2)+(m.rev.hpl?row('HPL lahan (thn 5–11)',rp(m.rev.hpl),2):'')
+  +row('− Kebocoran & rob',rp(m.leak+m.rob),m.leak+m.rob?0:1)+row('− Opex (2,25% capex)',rp(m.opex),2)+row('− Kupon SBN',rp(m.kupon),2)+row('<b>Arus kas bersih</b>',`<b>${rp(m.op-m.kupon)}</b>`,m.op>=m.kupon?1:0)
+  +row('Arus kas ≥ kupon',S.cover?'Thn '+S.cover:'– (KONSEP thn 8)',S.cover?1:2)+row('BEP pokok Rp200 T',S.bep?'Thn '+S.bep:`${rp(S.cum)} (thn 15)`,S.bep?1:2)+row('Lunas penuh',S.lunas?'Thn '+S.lunas:(S.rate>.07?'– (±thn 36)':'– (thn 25)'),S.lunas?1:2);
+ const tp=tahap(),MIS={1:[['Arteri ≥ 100 tile',m.cnt.arteri>=100],['Sabuk mangrove ≥ 80% pantai',m.mang>=.8],['≥ 2 turbin & 1 PLTS',m.cnt.turbin>=2&&m.cnt.plts>=1],['≥ 10 tile PLTS (surya dominan)',m.cnt.plts>=10],['≥ 20 tile eco-industri',m.cnt.industri>=20],['Rel ke tepi peta + stasiun',m.railOK],['AMDAL & izin tuntas (thn 2)',S.year>2]],
+  2:[['Command Center berdiri',m.cnt.cc>=1],['PLTSa + BESS',m.cnt.pltsa>=1&&m.cnt.bess>=1],['≥ 1 desalinasi',m.cnt.desal>=1],['≥ 1 dermaga + depo & 3 stasiun SkyShuttle',m.D>=1&&m.halte>=3],['≥ 40 tile hunian + sekolah',m.cnt.hunian>=40&&m.cnt.sekolah>=1],['Pelabuhan buka (thn 5)',m.D>=1&&S.year>=5]],
+  3:[['Fase 1 hunian terisi ≥ 75%',occ(K.hunian)>=.75],['Populasi 350.000',m.pop>=349e3],['Listrik surplus ≥ 10%',m.supply>=m.demand*1.1],['Air & sampah 100%',m.wr>=1&&m.wDone>=m.wProd],['≥ 70% warga dekat stasiun SkyShuttle',m.brtCov>=.7],['Arus kas ≥ kupon SBN',S.cover>0]]};
+ $('jad').innerHTML=JADWAL.map(([n,a,b])=>{const y=S.year,st=y>b?'ok':y>=a?'w':'';return`<div class="row"><span><span class="dot ${st}"></span>${n}</span><span>thn ${a}–${b===30?'25+':b}</span></div>`}).join('');
+ $('mt').textContent='Misi Tahap '+tp;$('mis').innerHTML=MIS[tp].map(([l,ok])=>`<div class="mis${ok?' ok':''}">${l}</div>`).join('');
+ $('cap').textContent=`Kota Saranjana · Tahun ${S.year} · Tahap ${tp} · ${fmt(m.pop,0)} jiwa`;
+ palette();chart()}
+function chart(){const s=$('chart'),w=s.clientWidth||290,h=180,hs=S.hist;if(!hs.length){s.innerHTML=`<text x="8" y="80" fill="#b9c7c4" font-size="13">Grafik muncul setelah tahun pertama.</text>`;return}
+ const A=Math.max(10,...hs.flatMap(p=>[p.rev,p.exp,Math.abs(p.net)])),B=Math.max(10,...hs.map(p=>Math.abs(p.saldo))),z=h*.5,sc=(h*.5-12)/A,ss=(h*.5-12)/B,bw=(w-16)/30,X=y=>8+(y-.5)*bw;
+ let o=hs.map(p=>`<rect x="${X(p.y)-bw*.35}" y="${z-p.rev*sc}" width="${bw*.7}" height="${p.rev*sc}" fill="#46c483"/><rect x="${X(p.y)-bw*.35}" y="${z}" width="${bw*.7}" height="${p.exp*sc}" fill="#d0486e"/>`).join('');
+ o+=`<line x1="8" x2="${w-8}" y1="${z}" y2="${z}" stroke="rgba(243,230,204,.45)"/>`;
+ o+=`<polyline fill="none" stroke="#f3e6cc" stroke-width="2" points="${hs.map(p=>X(p.y)+','+(z-p.net*sc)).join(' ')}"/>`;
+ o+=`<polyline fill="none" stroke="#9fb3c8" stroke-width="2" stroke-dasharray="5 4" points="${hs.map(p=>X(p.y)+','+(z-p.saldo*ss)).join(' ')}"/>`;
+ const L=hs[hs.length-1];o+=`<text x="${w-8}" y="12" fill="#9fb3c8" font-size="12" text-anchor="end">saldo ${rp(L.saldo)}</text>`;
+ s.innerHTML=o+`<text x="${w-8}" y="${h-2}" fill="#b9c7c4" font-size="12" text-anchor="end">thn 30</text><text x="8" y="${h-2}" fill="#b9c7c4" font-size="12">thn 1</text>`}
+let tt;function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)}
+function status(i){if(i<0)return;const r=i/N|0,k=ty[i];let s=ZN[zoneOf(r)];if(k){s+=' · '+T[k].n;if(['industri','hunian','komersial'].includes(T[k].k))s+=` · terbangun ${pct(dv[i])}`;
+ if(M&&!T[k].net&&!M.conn(i,k===K.dermaga?4:2))s+=' · ⚠ belum tersambung jalan/rel'}$('status').textContent=s}
+
+/* ---------- input ---------- */
+const P=new Map();let pan=null,pinch=null,lastT=-1;
+function line(a,b,f){let r0=a/N|0,c0=a%N;const r1=b/N|0,c1=b%N,dr=Math.abs(r1-r0),dc=Math.abs(c1-c0),sr=r0<r1?1:-1,sc=c0<c1?1:-1;let e=dc-dr;
+ for(;;){f(r0*N+c0);if(r0===r1&&c0===c1)break;const e2=2*e;if(e2>-dr){e-=dr;c0+=sc}if(e2<dc){e+=dc;r0+=sr}}}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);
+ if(P.size===2){stroke=null;pan=null;const[a,b]=[...P.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return}
+ pan={x:e.clientX,y:e.clientY};cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(P.has(e.pointerId))P.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pinch&&P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;zoomAt(pinch.x,pinch.y,d/pinch.d);ox+=x-pinch.x;oy+=y-pinch.y;pinch={d,x,y};dirty=true;return}
+ if(pan){ox+=e.clientX-pan.x;oy+=e.clientY-pan.y;pan={x:e.clientX,y:e.clientY};dirty=true;return}
+ const i=toTile(e.clientX,e.clientY);if(i!==hover){hover=i;dirty=true;status(i)}
+});
+function up(e){P.delete(e.pointerId);if(P.size<2)pinch=null;pan=null;cv.style.cursor='grab'}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{hover=-1;dirty=true});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+function zoomAt(x,y,f){const z=Math.max(.15,Math.min(3,zoom*f));ox=x-(x-ox)*z/zoom;oy=y-(y-oy)*z/zoom;zoom=z;dirty=true}
+cv.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey)zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.012));else if(e.deltaX!==0||Math.abs(e.deltaY)<40){ox-=e.deltaX;oy-=e.deltaY;dirty=true}else zoomAt(e.clientX,e.clientY,e.deltaY>0?.85:1.18)},{passive:false});
+const zc=f=>zoomAt(W/2,H/2,f),fit=()=>{const z=Math.min(W/4400,(H-120)/2300);center(64,64,z);dirty=true};
+$('zIn').onclick=()=>zc(1.3);$('zOut').onclick=()=>zc(1/1.3);$('zFit').onclick=fit;
+$('pal').addEventListener('click',e=>{if(e.target.closest('#bTod')){S.tod=S.tod?0:1;save();palette();dirty=true;return}const b=e.target.closest('[data-t]');if(!b)return;const k=K[b.dataset.t];hl=hl===k?0:k;if(hl)focusType(hl);palette();dirty=true});
+let auto=null;
+$('bYear').onclick=endYear;
+$('bAuto').onclick=()=>{if(auto){clearInterval(auto);auto=null;$('bAuto').innerHTML='⏩<span class="lb"> Otomatis</span>'}else{auto=setInterval(endYear,2200);$('bAuto').innerHTML='⏸<span class="lb"> Jeda</span>'}};
+$('bRate').onclick=()=>{S.rate=S.rate>.07?.065:.0785;save();refresh();toast(S.rate<.07?'Bauran Green/Blue Sukuk: kupon 6,50%':'Kupon campuran SBN 7,85%')};
+const shot=()=>{document.body.classList.toggle('shot');dirty=true};$('bShot').onclick=shot;$('cap').onclick=shot;
+$('mob').onclick=()=>$('side').classList.toggle('open');
+$('bMenu').onclick=()=>$('help').classList.add('on');$('bHelpOk').onclick=()=>$('help').classList.remove('on');
+$('bReset').onclick=()=>{$('help').classList.remove('on');$('conf').classList.add('on')};$('cNo').onclick=()=>$('conf').classList.remove('on');
+$('cYes').onclick=()=>{fresh();autoBuild();save();$('conf').classList.remove('on');refresh();center(64,30,W<820?.8:1.1)};
+$('repOk').onclick=()=>$('rep').classList.remove('on');
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='h'||e.key==='H')shot();else if(e.key==='Escape'){hl=0;palette();dirty=true}else if(e.key==='n')endYear();else if(e.key==='+'||e.key==='=')zc(1.3);else if(e.key==='-')zc(1/1.3);else if(e.key==='0')fit()});
+addEventListener('resize',()=>{resize();chart()});
+window.SARANJANA={view(c,r,z){center(c,r,z);dirty=true},ty,dv,by,K,N,get S(){return S},endYear,refresh,compute,place(i,k){if(check(i,K[k]))return false;stroke={items:[],msg:null};tool=k;apply(i);stroke=null;tool='geser';return true}};
+PLAN=cityPlan().map(([i,k])=>[i,k,EXP(i,k)]);S=null;resize();if(!load()){fresh();autoBuild();save();$('help').classList.add('on')}center(64,30,W<820?.8:1.1);refresh();requestAnimationFrame(frame);
+}
+</script></body></html>
