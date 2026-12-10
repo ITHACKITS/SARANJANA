@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Outer clean maritime crest arc -->
+  <circle cx="256" cy="256" r="222" fill="none" stroke="#38BDF8" stroke-width="18" stroke-linecap="round" stroke-dasharray="1060 340" transform="rotate(-135 256 256)"/>
+  <!-- Sunlit energy orb at apex -->
+  <circle cx="256" cy="108" r="28" fill="#FCD34D"/>
+  <!-- Rising modern smart-city spires (left, center landmark, right) -->
+  <path d="M150 306 L150 218 L194 188 L194 306 Z" fill="#BAE6FD" rx="8"/>
+  <path d="M224 306 L224 166 L288 136 L288 306 Z" fill="#FFFFFF"/>
+  <path d="M318 306 L318 202 L362 224 L362 306 Z" fill="#BAE6FD"/>
+  <!-- Clean architectural window cut in central spire -->
+  <rect x="248" y="182" width="16" height="96" rx="8" fill="#FCD34D"/>
+  <!-- Sweeping ocean wave & maritime gateway curves -->
+  <path d="M104 334 Q180 296 256 334 T408 334" fill="none" stroke="#38BDF8" stroke-width="26" stroke-linecap="round"/>
+  <path d="M138 384 Q197 356 256 384 T374 384" fill="none" stroke="#FCD34D" stroke-width="18" stroke-linecap="round"/>
+</svg>
